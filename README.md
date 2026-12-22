@@ -25,4 +25,4 @@ The app looks up named places around you in OpenStreetMap, then opens the Claude
 
 Daily lines are in `prompts.js` and colour sets are at the top of `app.js`. After changing any file, raise the number in `const V` in `sw.js`.
 
-Maps and place names: © OpenStreetMap contributors. Font: M PLUS Rounded 1c (SIL Open Font License).
+Maps and place names: © OpenStreetMap contributors. Fonts: M PLUS Rounded 1c, Zen Kaku Gothic New, Klee One, DotGothic16 and Zen Old Mincho (SIL Open Font License).

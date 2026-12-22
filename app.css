@@ -1,13 +1,20 @@
 @font-face{font-family:Maru;font-weight:400;src:url(maru-400.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Maru;font-weight:700;src:url(maru-700.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Maru;font-weight:800;src:url(maru-800.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Kaku;font-weight:400;src:url(kaku-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Kaku;font-weight:700 800;src:url(kaku-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Klee;font-weight:400;src:url(klee-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Klee;font-weight:600 800;src:url(klee-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Dot;font-weight:400 800;src:url(dot-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Mincho;font-weight:400;src:url(mincho-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Mincho;font-weight:700 800;src:url(mincho-700.woff2) format("woff2");font-display:swap}
 /* Always light. --day is the colour of the day being shown, set by app.js */
 :root{color-scheme:light;--day:#ffefb0;--ink:#40293c;--soft:color-mix(in srgb,var(--ink) 76%,var(--day));--paper:#fff;--tom:#ee5d47;--deep:#c9412d;
   --wob:16px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--day);color:var(--ink);font:400 16px/1.45 Maru,"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--day);color:var(--ink);font:400 16px/1.45 var(--font,Maru),system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,h3,p{margin:0}
 button,input,textarea{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;min-height:44px}
@@ -175,3 +182,9 @@ a{color:inherit;text-underline-offset:4px;text-decoration-color:var(--tom);font-
 .steps b{display:block;margin-bottom:8px;font-size:18px}
 .steps textarea{background:var(--paper);border:0;border-radius:16px;padding:12px 14px;margin-top:10px;max-height:120px;overflow:auto}
 a.btn{text-decoration:none;color:#fff}
+/* font picker */
+.fonts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.font{background:var(--paper);border-radius:16px;padding:14px 16px 12px;text-align:left}
+.font[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+.font b{display:block;font-size:23px;line-height:1.2;font-weight:800}
+.font span{font-size:15px}

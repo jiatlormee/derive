@@ -18,12 +18,15 @@ const SETS = {
   soda: { name: "Melon soda", ink: "#3b2b2b", main: "#e2495d", deep: "#bd3248", stripes: ["#6fcb7e", "#fff5d6", "#e2495d"], days: [["#dcf6dc", "#58b86c"], ["#fff4d2", "#dcae42"], ["#ffe3e3", "#dd7780"]] },
   scrap: { name: "Seven days", ink: "#40293c", main: "#ee5d47", deep: "#c9412d", stripes: null, days: [["#ffdfe0", "#d9828c"], ["#d6f2dd", "#58aa80"], ["#ffefb0", "#dba02f"], ["#d3eefb", "#559fc6"], ["#e9dffc", "#9a80cf"], ["#e9f4b9", "#8fa93a"], ["#ffe0bd", "#dd8d4a"]] }
 };
+/* Fonts. All are kept with the app, so they work offline. */
+const FONTS = { maru: ["Maru", "Rounded"], kaku: ["Kaku", "Clean"], klee: ["Klee", "Pencil"], dot: ["Dot", "Receipt"], mincho: ["Mincho", "Bookish"] };
+const font = () => FONTS[conf.font] ? conf.font : "maru";
 const set = () => SETS[conf.set] || SETS.orange;
 const hue = k => { const d = set().days; return d[(d.length === 7 ? keyDate(k).getDay() : Math.round(Date.UTC(keyDate(k).getFullYear(), keyDate(k).getMonth(), keyDate(k).getDate()) / 864e5)) % d.length]; };
 const awning = s => s.stripes ? `linear-gradient(${s.stripes.map((c, i) => `${c} ${i * 33.4}% ${(i + 1) * 33.3}%`).join()})` : "none";
 function dress() {
   const s = set(), r = document.documentElement.style; r.setProperty("--ink", s.ink); r.setProperty("--tom", s.main); r.setProperty("--deep", s.deep);
-  r.setProperty("--awn", awning(s)); r.setProperty("--awh", s.stripes ? "24px" : "0px");
+  r.setProperty("--font", FONTS[font()][0]); r.setProperty("--awn", awning(s)); r.setProperty("--awh", s.stripes ? "24px" : "0px");
   $("meta[name=theme-color]").content = s.stripes?.[0] || hue(dayKey(Date.now()))[0];
 }
 const coords = t => `${t.lat.toFixed(5)}, ${t.lng.toFixed(5)}`;
@@ -47,7 +50,7 @@ const all = s => run(s, "readonly", o => o.getAll());
 const del = (s, k) => run(s, "readwrite", o => o.delete(k));
 
 const traces = new Map(), days = new Map();
-let conf = { geo: true, lookup: true, voice: false, set: "orange" };
+let conf = { geo: true, lookup: true, voice: false, set: "orange", font: "maru" };
 const sorted = () => [...traces.values()].sort((a, b) => b.t - a.t);
 const saveTrace = t => traces.has(t.id) ? put("traces", t).catch(full) : null;
 const full = e => { toast(e?.name === "QuotaExceededError" ? "Phone storage is full. Export, then delete some traces." : "That didn't save. Try again."); throw e; };
@@ -178,7 +181,7 @@ async function paint(blob, P, k, num) {
     for (const s of [2.45, -2.45]) g.lineTo(ex + Math.cos(an + s) * 15, ey + Math.sin(an + s) * 15); g.closePath(); g.fill();
   }
   for (const [x, y] of P) { g.beginPath(); g.arc(x, y, num && P[0][0] !== x ? 12 : P.length > 1 ? 7 : 11, 0, 7); g.fillStyle = main; g.fill(); g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke(); }
-  if (num) { g.fillStyle = "#fff"; g.font = "800 14px Maru, sans-serif"; g.textAlign = "center"; P.slice(1).forEach(([x, y], i) => g.fillText(i + 1, x, y + 5)); g.textAlign = "start"; }
+  if (num) { g.fillStyle = "#fff"; g.font = `800 14px ${FONTS[font()][0]}, sans-serif`; g.textAlign = "center"; P.slice(1).forEach(([x, y], i) => g.fillText(i + 1, x, y + 5)); g.textAlign = "start"; }
   g.font = "10px sans-serif"; const m = "© OpenStreetMap contributors", mw = g.measureText(m).width;
   g.fillStyle = "#ffffffdd"; g.fillRect(w - mw - 32, hh - 23, mw + 10, 15); g.fillStyle = set().ink; g.fillText(m, w - mw - 27, hh - 12);
   return new Promise(ok => c.toBlob(ok, "image/jpeg", .86));
@@ -331,7 +334,7 @@ function cover(t) {
 }
 const card = t => { const s = t.media.find(m => m.type === "sound"); return `<button class="trace" data-act="open" data-id="${t.id}">${cover(t)}<strong>${h(title(t))}</strong><span class="soft">${clock(t.t)} · ${KIND[t.kind]}${s?.dur ? " " + mmss(s.dur) : ""}</span></button>`; };
 const waves = () => { const s = set().stripes || [set().main, "#ffffff", hue(dayKey(Date.now()))[1]]; return `<div class="sea" aria-hidden="true">${[2, 1, 0].map(i => `<i style="--c:${s[i]};--h:${27 + i * 11}px"></i>`).join("")}</div>`; };
-const banner = inner => `<header class="top${tab === "today" ? " home" : ""}">${tab === "today" ? waves() : ""}<div class="wrap"><div class="tabs"><button data-act="tab" data-tab="today" ${tab === "today" ? 'aria-current="page"' : ""}>Today</button><button data-act="tab" data-tab="memories" ${tab === "memories" ? 'aria-current="page"' : ""}>Memories</button><span class="gap"></span><button class="ic" data-act="colours" aria-label="Colours">${I.drop}</button><button class="ic" data-act="export" aria-label="Save to Drive or export">${I.save}</button><button class="ic" data-act="settings" aria-label="Settings">${I.gear}</button></div>${inner}</div></header>`;
+const banner = inner => `<header class="top${tab === "today" ? " home" : ""}">${tab === "today" ? waves() : ""}<div class="wrap"><div class="tabs"><button data-act="tab" data-tab="today" ${tab === "today" ? 'aria-current="page"' : ""}>Today</button><button data-act="tab" data-tab="memories" ${tab === "memories" ? 'aria-current="page"' : ""}>Memories</button><span class="gap"></span><button class="ic" data-act="colours" aria-label="Font and colours">${I.drop}</button><button class="ic" data-act="export" aria-label="Save to Drive or export">${I.save}</button><button class="ic" data-act="settings" aria-label="Settings">${I.gear}</button></div>${inner}</div></header>`;
 
 function draw() {
   flush(); document.body.style.setProperty("--day", hue(dayKey(Date.now()))[0]);
@@ -426,7 +429,7 @@ const settings = async () => {
 };
 
 function colours(keep) {
-  openOver("colours", head() + `<div class="wrap pad"><h2>Colours</h2><div class="sets">${Object.entries(SETS).map(([k, s]) => `<button class="set" data-act="wear" data-set="${k}" aria-pressed="${set() === s}">${s.stripes ? `<span class="aw" style="background:${awning(s)}"></span>` : ""}<span class="sw">${s.days.map(d => `<i style="background:${d[0]}"></i>`).join("")}<i style="background:${s.main}"></i></span><span class="nm">${s.name}<span>${set() === s ? "Wearing" : ""}</span></span></button>`).join("")}</div></div>`);
+  openOver("colours", head() + `<div class="wrap pad"><h2>Font</h2><div class="fonts">${Object.entries(FONTS).map(([k, [f, n]]) => `<button class="font" data-act="write" data-font="${k}" aria-pressed="${font() === k}" style="font-family:${f}"><b>${n}</b><span>Turn left at 7:42</span></button>`).join("")}</div><h2 style="padding-top:8px">Colours</h2><div class="sets">${Object.entries(SETS).map(([k, s]) => `<button class="set" data-act="wear" data-set="${k}" aria-pressed="${set() === s}">${s.stripes ? `<span class="aw" style="background:${awning(s)}"></span>` : ""}<span class="sw">${s.days.map(d => `<i style="background:${d[0]}"></i>`).join("")}<i style="background:${s.main}"></i></span><span class="nm">${s.name}<span>${set() === s ? "Wearing" : ""}</span></span></button>`).join("")}</div></div>`);
 }
 /* ---------- sound player ---------- */
 let au = null;
@@ -561,7 +564,7 @@ const ACT = {
   drop: b => { if (b.dataset.sure) return finish(false); b.dataset.sure = 1; b.textContent = "Really discard?"; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = "Discard"; } }, 3000); },
   photo: () => { addTo = null; pick("#f-photo"); }, clip: () => { addTo = null; pick("#f-clip"); }, import: () => { addTo = null; pick("#f-import"); }, note: openNote, keepnote: keepNote,
   another: () => { const d = dayOf(dayKey(Date.now())); d.shift = (d.shift || 0) + 1; saveDay(d); draw(); }, geo: () => startWatch(),
-  open: b => openTrace(b.dataset.id), colours: () => colours(), ...WALK, wear: b => { conf.set = b.dataset.set; put("kv", { k: "conf", conf }); dress(); draw(); colours(); }, close: closeOver, settings, export: openExport, filter: b => { filter = b.dataset.f; draw(); },
+  open: b => openTrace(b.dataset.id), colours: () => colours(), ...WALK, write: b => { conf.font = b.dataset.font; put("kv", { k: "conf", conf }); dress(); colours(); }, wear: b => { conf.set = b.dataset.set; put("kv", { k: "conf", conf }); dress(); draw(); colours(); }, close: closeOver, settings, export: openExport, filter: b => { filter = b.dataset.f; draw(); },
   play, seek: (b, e) => { const m = traces.get(over.id).media[+b.closest(".player").dataset.i], r = b.getBoundingClientRect(), f = (e.clientX - r.left) / r.width, go = () => { if (au?.m === m && m.dur) au.a.currentTime = f * m.dur; }; au?.m === m ? go() : play(b.closest(".player").querySelector("button")).then(go); },
   star: () => { const t = traces.get(over.id); t.star = !t.star; saveTrace(t); openTrace(t.id, true); },
   morephoto: () => { addTo = over.id; pick("#f-photo"); }, moresound: () => record(over.id),
