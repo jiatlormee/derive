@@ -97,6 +97,7 @@ document.addEventListener("visibilitychange", () => {
 async function pin(t, got) {
   const f = await (got || getFix());
   if (!f || !traces.has(t.id)) return;
+  if (t.map) { del("media", t.map); dropUrl(t.map); }
   Object.assign(t, { lat: f.lat, lng: f.lng, acc: f.acc, place: "", area: "", map: null });
   await saveTrace(t); passStop(t); refresh(t.id); enrich();
 }
@@ -349,7 +350,7 @@ function drawToday() {
     <div class="where" id="where"></div>${walkCard(k)}`) +
     `<div class="wrap"><div class="journal"><label for="j-${k}">Journal</label><textarea id="j-${k}" data-day="${k}" rows="1" placeholder="Where did it take you?">${h(d.journal)}</textarea></div>
     ${list.length ? `<h2 style="padding-top:16px">${plural(list.length, "trace")} today</h2><div class="traces">${list.map(card).join("")}</div>`
-      : `<div class="empty"><h2>Nothing kept yet</h2><p class="soft">Hit the red button to record. Each sound, photo and note is pinned to where you are.</p></div>`}</div>`;
+      : `<div class="empty"><h2>Nothing kept yet</h2><p class="soft">Hit the red button to record. Each sound, photo and note is pinned to where you are.</p></div>`}<p class="fine"><button data-act="privacy">Privacy: what stays on your phone</button></p></div>`;
   drawWhere();
 }
 function drawWhere() {
@@ -425,7 +426,7 @@ const settings = async () => {
   const o = (k, a, b) => `<label class="opt" for="c-${k}"><b>${a}</b><input type="checkbox" id="c-${k}" data-conf="${k}" ${conf[k] ? "checked" : ""}><span class="soft">${b}</span></label>`;
   openOver("settings", head() + `<div class="wrap pad"><h2>Settings</h2><div>${o("geo", "Pin everything to where I am", "Uses your phone's location while the app is open.")}${o("lookup", "Place names and map pictures", "Sends the pin's coordinates to OpenStreetMap.")}${o("voice", "Clean up voices", "Cuts background noise when recording. Leave off to keep the sound of the place.")}</div>
   <div><h2>Your memories live on this phone</h2><p class="soft" style="padding-top:6px">${plural(traces.size, "trace")}${e?.usage ? `, ${(e.usage / 1e6).toFixed(0)} MB` : ""}. Clearing this browser's site data erases them, so save to Drive now and then.</p></div>
-  <button class="btn" data-act="export">Save to Drive or back up</button><button class="btn alt" data-act="restore">Restore from a backup zip</button></div>`);
+  <button class="btn" data-act="export">Save to Drive or back up</button><button class="btn alt" data-act="restore">Restore from a backup zip</button><p class="fine"><button data-act="privacy">Privacy: what stays on your phone</button></p></div>`);
 };
 
 function colours(keep) {
@@ -564,13 +565,14 @@ const ACT = {
   drop: b => { if (b.dataset.sure) return finish(false); b.dataset.sure = 1; b.textContent = "Really discard?"; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = "Discard"; } }, 3000); },
   photo: () => { addTo = null; pick("#f-photo"); }, clip: () => { addTo = null; pick("#f-clip"); }, import: () => { addTo = null; pick("#f-import"); }, note: openNote, keepnote: keepNote,
   another: () => { const d = dayOf(dayKey(Date.now())); d.shift = (d.shift || 0) + 1; saveDay(d); draw(); }, geo: () => startWatch(),
-  open: b => openTrace(b.dataset.id), colours: () => colours(), ...WALK, write: b => { conf.font = b.dataset.font; put("kv", { k: "conf", conf }); dress(); colours(); }, wear: b => { conf.set = b.dataset.set; put("kv", { k: "conf", conf }); dress(); draw(); colours(); }, close: closeOver, settings, export: openExport, filter: b => { filter = b.dataset.f; draw(); },
+  open: b => openTrace(b.dataset.id), colours: () => colours(), ...WALK, privacy: () => { const d = $("#privacy"); d.showModal(); d.scrollTop = 0; }, privacyoff: () => $("#privacy").close(), write: b => { conf.font = b.dataset.font; put("kv", { k: "conf", conf }); dress(); colours(); }, wear: b => { conf.set = b.dataset.set; put("kv", { k: "conf", conf }); dress(); draw(); colours(); }, close: closeOver, settings, export: openExport, filter: b => { filter = b.dataset.f; draw(); },
   play, seek: (b, e) => { const m = traces.get(over.id).media[+b.closest(".player").dataset.i], r = b.getBoundingClientRect(), f = (e.clientX - r.left) / r.width, go = () => { if (au?.m === m && m.dur) au.a.currentTime = f * m.dur; }; au?.m === m ? go() : play(b.closest(".player").querySelector("button")).then(go); },
   star: () => { const t = traces.get(over.id); t.star = !t.star; saveTrace(t); openTrace(t.id, true); },
   morephoto: () => { addTo = over.id; pick("#f-photo"); }, moresound: () => record(over.id),
   repin: () => { toast("Finding you…"); fix = null; const t = traces.get(over.id); getFix().then(f => f ? pin(t, f).then(() => toast("Pinned here")) : toast("Couldn't find you. Try outside.")); },
   delete: async () => {
-    const t = traces.get(over.id); flush(); traces.delete(t.id); await del("traces", t.id); closeOver();
+    const t = traces.get(over.id); flush(); traces.delete(t.id); await del("traces", t.id);
+    const k = dayKey(t.t), d = dayOf(k); d.sig = d.P = null; saveDay(d); del("media", "day-" + k); dropUrl("day-" + k); closeOver(); // the day map is redrawn without this pin
     const gone = setTimeout(() => { for (const id of [t.map, ...t.media.flatMap(m => [m.id, m.thumb])]) if (id) { del("media", id); dropUrl(id); } }, 7000);
     toast("Deleted", "Undo", async () => { clearTimeout(gone); traces.set(t.id, t); await saveTrace(t); draw(); }, 6000);
   },
@@ -578,7 +580,7 @@ const ACT = {
   prep: b => { const w = b.dataset.w, k = dayKey(Date.now()); prep(sorted().filter(t => w === "all" || (w === "new" ? !t.sent : dayKey(t.t) === k))); },
   send, zip: backup, restore: () => pick("#f-restore")
 };
-document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b && !b.disabled) { $("#toast").hidden = true; ACT[b.dataset.act]?.(b, e); } else if (e.target.closest("#toast")) $("#toast").hidden = true; });
+document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b && !b.disabled) { $("#toast").hidden = true; ACT[b.dataset.act]?.(b, e); } else if (e.target.id === "privacy") e.target.close(); else if (e.target.closest("#toast")) $("#toast").hidden = true; });
 
 /* Home screen shortcuts: ?go=rec starts recording straight away */
 let lastGo = 0;

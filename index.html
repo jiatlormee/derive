@@ -23,6 +23,22 @@
 </nav>
 
 <section id="over" hidden></section>
+<dialog id="privacy" aria-labelledby="pv-h">
+  <h2 id="pv-h">Privacy</h2>
+  <p><b>Your memories stay on this phone.</b> There is no account and no Dérive server. Whoever shared this app with you can't see anything you keep.</p>
+  <h3>What leaves your phone</h3>
+  <ul>
+    <li><b>Maps and place names.</b> The coordinates of your pins go to OpenStreetMap, which sends back the map and the name. Never your recordings, photos or notes. You can turn this off in Settings.</li>
+    <li><b>Planning a walk.</b> Your location goes to OpenStreetMap to find places nearby. If you ask Claude, the names of those places, the time, your mood and anything you typed go to your own Claude account, when you press send there.</li>
+    <li><b>Opening Google Maps.</b> The place you tapped goes to Google.</li>
+    <li><b>Opening the app.</b> It is hosted on GitHub, which sees a visit like any website does.</li>
+  </ul>
+  <h3>Saving and sharing</h3>
+  <p>Nothing uploads by itself. You choose: a zip saved to your phone, or your phone's share menu, where you pick Google Drive or another app. Those files hold exact map pins and times, so check for places like home before passing them on.</p>
+  <h3>Deleting</h3>
+  <p>Delete a trace and it is gone from this phone. Clearing this browser's site data erases everything, and nobody can bring it back, so keep a backup.</p>
+  <button class="btn" data-act="privacyoff">Got it</button>
+</dialog>
 <div id="toast" role="status" hidden></div>
 
 <input id="f-photo" type="file" accept="image/*" capture="environment" hidden>

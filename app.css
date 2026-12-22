@@ -188,3 +188,13 @@ a.btn{text-decoration:none;color:#fff}
 .font[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
 .font b{display:block;font-size:23px;line-height:1.2;font-weight:800}
 .font span{font-size:15px}
+/* privacy popup */
+.fine{text-align:center;padding-top:14px}
+.fine button{font-size:14px;color:var(--soft);text-decoration:underline;text-underline-offset:4px;padding:0 12px}
+#privacy{border:0;border-radius:20px;background:var(--paper);color:var(--ink);width:min(480px,calc(100vw - 32px));max-height:84dvh;overflow-y:auto;overscroll-behavior:contain;padding:22px 20px 20px}
+#privacy::backdrop{background:#0006}
+#privacy h3{font-weight:800;font-size:17px;margin:18px 0 6px}
+#privacy h2+p{margin-top:8px}
+#privacy b{font-weight:700}
+#privacy ul{margin:0;padding-left:20px;display:grid;gap:8px}
+#privacy .btn{margin-top:20px}
