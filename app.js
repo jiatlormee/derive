@@ -73,6 +73,9 @@ async function mapUrl(id, P, k, num) {
 }
 const putMedia = async (blob, id = uid()) => { await put("media", { id, blob }).catch(full); dropUrl(id); return id; };
 
+/* Canvas to JPEG at once. toBlob waits for an idle moment, which a moving page may not give for a second. */
+const jpeg = (c, q) => { const b = atob(c.toDataURL("image/jpeg", q).split(",")[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type: "image/jpeg" }); };
+
 /* ---------- location ---------- */
 let fix = null, watch = null, geoState = "off", placeNow = "";
 const near = (a, b) => { const k = 111320, x = (a.lng - b.lng) * k * Math.cos(a.lat * Math.PI / 180), y = (a.lat - b.lat) * k; return Math.hypot(x, y); };
@@ -118,7 +121,7 @@ async function enrich() {
           const wait = lastAsk + 1200 - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait));
           lastAsk = Date.now();
           const at = [t.lat, t.lng];
-          const j = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${t.lat}&lon=${t.lng}&accept-language=${encodeURIComponent(navigator.language || "en")}`).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => null);
+          const j = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${t.lat}&lon=${t.lng}&accept-language=${encodeURIComponent(navigator.language || "en")}`, { signal: AbortSignal.timeout(12000) }).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => null);
           if (j && at[0] === t.lat && at[1] === t.lng) {
             const a = j.address || {};
             t.auto = j.name || a.road || a.pedestrian || a.neighbourhood || a.suburb || a.village || a.town || a.city || coords(t);
@@ -158,9 +161,9 @@ async function drawMap(W, H, pts) {
       im.src = `https://tile.openstreetmap.org/${z}/${((i % n) + n) % n}/${j}.png`;
     }));
   }
-  await Promise.all(jobs);
+  await Promise.race([Promise.all(jobs), new Promise((_, no) => setTimeout(no, 12000))]); // weak signal: try again later
   const P = pts.map(p => [X(p.lng, z) - x0, Y(p.lat, z) - y0]);
-  return new Promise(ok => c.toBlob(blob => ok({ blob, P }), "image/jpeg", .86));
+  return { blob: jpeg(c, .86), P };
 }
 /* Prints a stored map in the current colour set. The store keeps it plain, so changing sets needs no signal. */
 const MID = [[320, 200]];
@@ -185,7 +188,7 @@ async function paint(blob, P, k, num) {
   if (num) { g.fillStyle = "#fff"; g.font = `800 14px ${FONTS[font()][0]}, sans-serif`; g.textAlign = "center"; P.slice(1).forEach(([x, y], i) => g.fillText(i + 1, x, y + 5)); g.textAlign = "start"; }
   g.font = "10px sans-serif"; const m = "© OpenStreetMap contributors", mw = g.measureText(m).width;
   g.fillStyle = "#ffffffdd"; g.fillRect(w - mw - 32, hh - 23, mw + 10, 15); g.fillStyle = set().ink; g.fillText(m, w - mw - 27, hh - 12);
-  return new Promise(ok => c.toBlob(ok, "image/jpeg", .86));
+  return jpeg(c, .86);
 }
 async function dayMap(k, list) {
   const pts = list.filter(t => t.lat != null).sort((a, b) => a.t - b.t); if (!pts.length) return null;
@@ -217,7 +220,7 @@ async function thumb(file) {
     } else { src = await createImageBitmap(file); w = src.width; hh = src.height; }
     const s = Math.min(1, 720 / Math.max(w, hh)), c = document.createElement("canvas"); c.width = Math.round(w * s); c.height = Math.round(hh * s);
     c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
-    return await new Promise(ok => c.toBlob(ok, "image/jpeg", .82));
+    return jpeg(c, .82);
   } catch { return null; } finally { src?.close?.(); if (u) URL.revokeObjectURL(u); }
 }
 const kindOf = f => f.type.startsWith("image/") ? "photo" : f.type.startsWith("video/") ? "video" : f.type.startsWith("audio/") ? "sound" : null;
@@ -348,7 +351,7 @@ function drawToday() {
     <svg class="drift" viewBox="0 0 350 84" aria-hidden="true"><circle cx="10" cy="60" r="6" style="fill:var(--tom)" stroke="none"/><path d="M24 62C62 74 84 18 118 24S132 74 104 60 142 10 186 34 232 78 262 56 292 26 312 30" stroke-width="4" stroke-dasharray="1 10"/><path d="M320 20l18 20M339 19l-19 22" stroke-width="5"/></svg>
     <div class="row"><button class="pill" data-act="another">Another one</button></div>
     <div class="where" id="where"></div>${walkCard(k)}`) +
-    `<div class="wrap"><div class="journal"><label for="j-${k}">Journal</label><textarea id="j-${k}" data-day="${k}" rows="1" placeholder="Where did it take you?">${h(d.journal)}</textarea></div>
+    `<div class="wrap"><div class="journal"><div class="jh"><label for="j-${k}">Journal</label>${okTag("d" + k, d.journal)}</div><textarea id="j-${k}" data-day="${k}" rows="1" placeholder="Where did it take you?">${h(d.journal)}</textarea></div>${[...days.values()].some(x => x.journal && x.date !== k) ? `<button class="past" data-act="pastj">Past journal entries</button>` : ""}
     ${list.length ? `<h2 style="padding-top:16px">${plural(list.length, "trace")} today</h2><div class="traces">${list.map(card).join("")}</div>`
       : `<div class="empty"><h2>Nothing kept yet</h2><p class="soft">Hit the red button to record. Each sound, photo and note is pinned to where you are.</p></div>`}<p class="fine"><button data-act="privacy">Privacy: what stays on your phone</button></p></div>`;
   drawWhere();
@@ -363,22 +366,29 @@ function drawWhere() {
 const text = t => [t.name, t.place, t.area, t.note, KIND[t.kind], days.get(dayKey(t.t))?.title].join(" ").toLowerCase();
 function drawMemories() {
   const tags = [...new Set(sorted().flatMap(t => t.note.match(/#[\p{L}\p{N}_-]+/gu) || []).map(s => s.toLowerCase()))].slice(0, 20);
-  const F = [["all", "All"], ["sound", "Sounds"], ["photo", "Photos"], ["video", "Videos"], ["note", "Notes"], ["star", "Starred"], ...tags.map(t => [t, t])];
-  $("#view").innerHTML = banner("") + `<div class="wrap"><div class="find"><label for="q">Search</label><input id="q" type="search" placeholder="A place, a word, a #tag" value="${h(query)}"><div class="row">${F.map(([k, n]) => `<button class="pill ${filter === k ? "on" : ""}" data-act="filter" data-f="${h(k)}" aria-pressed="${filter === k}">${h(n)}</button>`).join("")}</div></div><div id="days"></div></div>`;
+  const F = [["all", "All"], ["sound", "Sounds"], ["photo", "Photos"], ["video", "Videos"], ["note", "Notes"], ["journal", "Journal"], ["star", "Starred"], ...tags.map(t => [t, t])];
+  $("#view").innerHTML = banner("") + `<div class="wrap"><div class="find"><label for="q">Search</label><input id="q" type="search" placeholder="A place, a word, a #tag" value="${h(query)}"><div class="row">${F.map(([k, n]) => `<button class="pill ${filter === k ? "on" : ""}" data-act="filter" data-f="${h(k)}" aria-pressed="${filter === k}">${h(n)}</button>`).join("")}</div></div><div class="jh"><span class="soft" id="howmany"></span><button class="sort" data-act="sort">${conf.sort === "old" ? "Oldest first" : "Newest first"} ⇅</button></div><div id="days"></div></div>`;
   drawDays();
 }
 function drawDays() {
-  const q = query.trim().toLowerCase(), plain = !q && filter === "all";
+  const old = conf.sort === "old", q = query.trim().toLowerCase(); if (filter === "journal") return drawJournals(q, old);
+  const plain = !q && filter === "all";
   const hit = sorted().filter(t => (!q || text(t).includes(q)) && (filter === "all" || (filter === "star" ? t.star : filter[0] === "#" ? t.note.toLowerCase().split(/[\s,.;!?]+/).includes(filter) : filter === "note" ? t.kind === "note" : t.media.some(m => m.type === filter))));
   const by = new Map(); for (const t of hit) { const k = dayKey(t.t); by.set(k, [...(by.get(k) || []), t]); }
   if (plain) for (const d of days.values()) if (d.journal && !by.has(d.date)) by.set(d.date, []);
-  const ks = [...by.keys()].sort().reverse();
+  const ks = [...by.keys()].sort(); if (old) by.forEach(l => l.reverse()); else ks.reverse();
+  $("#howmany").textContent = ks.length ? plural(ks.length, "day") : "";
   $("#days").innerHTML = ks.map(k => { const d = dayOf(k), l = by.get(k), geo = l.some(t => t.lat != null); return `<section class="day" data-k="${k}" style="--day:${hue(k)[0]}">${plain && geo ? `<span class="daymap" data-daymap="${k}"></span>` : ""}
     <div class="dayhead"><textarea rows="1" id="n-${k}" data-dayname="${k}" placeholder="${h(longDay(k))}" aria-label="Name this day">${h(d.title)}</textarea><p class="soft">${d.title ? h(longDay(k)) + " · " : ""}${plural(l.length, "trace")}</p>${d.walk ? `<button class="pill" data-act="walk" data-k="${k}">Walk: ${h(d.walk.title)}</button>` : ""}${d.journal && plain ? `<q>${h(d.journal)}</q>` : ""}</div>
     <div class="traces">${l.map(card).join("")}</div></section>`; }).join("") || `<div class="empty"><h2>${traces.size ? "Nothing matches" : "No memories yet"}</h2><p class="soft">${traces.size ? "Try another word or filter." : "Everything you keep collects here, one map per day."}</p></div>`;
   fill($("#days"));
   const io = new IntersectionObserver(es => es.forEach(async e => { if (!e.isIntersecting) return; io.unobserve(e.target); const k = e.target.dataset.daymap, u = await dayMap(k, sorted().filter(t => dayKey(t.t) === k)); if (u) e.target.innerHTML = `<img src="${u}" alt="Map of the day's drift">`; else e.target.hidden = true; }), { rootMargin: "300px" });
   document.querySelectorAll("[data-daymap]").forEach(e => io.observe(e));
+}
+function drawJournals(q, old) {
+  const l = [...days.values()].filter(d => d.journal.trim() && (!q || (d.journal + " " + d.title + " " + longDay(d.date)).toLowerCase().includes(q))).sort((a, b) => a.date < b.date ? -1 : 1); if (!old) l.reverse();
+  $("#howmany").textContent = l.length ? plural(l.length, "journal day") : "";
+  $("#days").innerHTML = l.map(d => `<section class="day" style="--day:${hue(d.date)[0]}"><div class="jh"><h2>${h(longDay(d.date))}</h2>${okTag("d" + d.date, 1)}</div>${d.title ? `<p class="soft">${h(d.title)}</p>` : ""}<div class="journal"><textarea id="j-${d.date}" data-day="${d.date}" rows="2" aria-label="Journal for ${h(longDay(d.date))}">${h(d.journal)}</textarea></div></section>`).join("") || `<div class="empty"><h2>${q ? "Nothing matches" : "No journal entries yet"}</h2><p class="soft">${q ? "Try another word." : "Write a line on the Today page and it shows up here."}</p></div>`;
 }
 const fillIO = new IntersectionObserver(es => es.forEach(async e => { if (!e.isIntersecting) return; fillIO.unobserve(e.target); const s = e.target.dataset, u = s.map ? await mapUrl(s.map, MID, s.k) : await urlFor(s.src); if (u) e.target.src = u; }), { rootMargin: "400px" });
 const fill = root => root.querySelectorAll("[data-src],[data-map]").forEach(e => fillIO.observe(e));
@@ -414,7 +424,7 @@ function openTrace(id, keep) {
     <div class="wrap pad"><div><textarea class="name" id="t-name" data-field="name" rows="1" aria-label="Name" placeholder="${h(t.place || "Name this place")}">${h(t.name)}</textarea>
     <p class="soft" style="padding-top:8px">${h([t.name && t.place, t.area].filter(Boolean).join(", "))}${t.area || (t.name && t.place) ? "<br>" : ""}${h(longDay(dayKey(t.t)))}, ${clock(t.t)}${t.lat != null ? `<br><a href="${mapLink(t)}" target="_blank" rel="noopener">Open in Google Maps</a> · within ${t.acc} m` : ""}</p></div>
     ${m}
-    <div><label for="t-note">Notes</label><textarea id="t-note" data-field="note" rows="2" placeholder="What was it like? Add #tags to find it later">${h(t.note)}</textarea></div>
+    <div><div class="jh"><label for="t-note">Notes</label>${okTag(t.id, t.note)}</div><textarea id="t-note" data-field="note" rows="2" placeholder="What was it like? Add #tags to find it later">${h(t.note)}</textarea></div>
     <div class="row"><button class="pill" data-act="morephoto">Add photo</button><button class="pill" data-act="moresound">Add sound</button><button class="pill" data-act="repin">${t.lat != null ? "Move pin to me" : "Pin to where I am"}</button></div>
     <button class="btn warn" data-act="delete">Delete this trace</button></div>`, { id });
   $("#over").scrollTop = y;
@@ -479,8 +489,11 @@ function openExport() {
   ${l.length ? `<button class="btn" data-act="prep" data-w="new" ${un.length ? "" : "disabled"}>${un.length ? `What I haven't sent yet (${un.length})` : "Everything has been sent"}</button>${td.length ? `<button class="btn alt" data-act="prep" data-w="today">Today (${td.length})</button>` : ""}<button class="btn alt" data-act="prep" data-w="all">Everything (${l.length})</button>` : `<p>Nothing to send yet.</p>`}<div id="send" class="pad" style="padding:0"></div>
   <h2 style="padding-top:12px">Full backup</h2><p class="soft">One zip with a folder per day, your journal, a map file (GeoJSON) and everything needed to restore on another phone. It lands in Downloads, and you can upload it to Drive from there.</p><button class="btn alt" data-act="zip" ${l.length || days.size ? "" : "disabled"}>Download backup zip</button></div>`);
 }
-async function prep(list, into = "#send") {
-  const box = $(into); box.innerHTML = `<p class="soft">Gathering files…</p>`;
+async function prep(list) {
+  const box = $("#send"); try { await gather(list, box); } catch { if (box.isConnected) box.innerHTML = `<p>Couldn't gather the files. Try fewer at once, or use the backup zip.</p>`; }
+}
+async function gather(list, box) {
+  box.innerHTML = `<p class="soft">Gathering files…</p>`;
   const files = await namesFor(list), out = [];
   for (const [k, l] of groups(list)) { await dayMap(k, sorted().filter(t => dayKey(t.t) === k)).catch(() => {}); out.push(new File([await dayPage(k, l, files)], `${k} ${safe(days.get(k)?.title || "journal")}.html`, { type: "text/html" })); }
   for (const f of files) out.push(new File([f.blob], f.name, { type: (f.m.mime || f.blob.type).split(";")[0] }));
@@ -544,8 +557,11 @@ async function restore(file) {
 /* ---------- wiring ---------- */
 let tt; function toast(msg, act, fn, ms = 5000) { const el = $("#toast"); clearTimeout(tt); el.innerHTML = `<span>${h(msg)}</span>${act ? `<button>${h(act)}</button>` : ""}`; el.hidden = false; if (act) el.querySelector("button").onclick = () => { el.hidden = true; fn(); }; tt = setTimeout(() => el.hidden = true, ms); }
 const dirty = new Map(); let ft;
-const flush = () => { clearTimeout(ft); for (const f of dirty.values()) f(); dirty.clear(); };
-const later = (k, f) => { dirty.set(k, f); clearTimeout(ft); ft = setTimeout(flush, 500); };
+const OK = { wait: "Saving…", yes: "Saved ✓", no: "Not saved" };
+const mark = (k, s) => document.querySelectorAll(`[data-ok="${k}"]`).forEach(e => { e.textContent = OK[s] || ""; e.className = "ok " + s; });
+const okTag = (k, has) => `<span class="ok yes" data-ok="${k}" role="status">${has ? OK.yes : ""}</span>`;
+const flush = () => { clearTimeout(ft); const l = [...dirty]; dirty.clear(); for (const [k, f] of l) Promise.resolve().then(f).then(() => dirty.has(k) || mark(k, "yes"), () => mark(k, "no")); };
+const later = (k, f) => { mark(k, "wait"); dirty.set(k, f); clearTimeout(ft); ft = setTimeout(flush, 500); };
 document.addEventListener("input", e => {
   const el = e.target, s = el.dataset;
   if (s.day) { const d = dayOf(s.day); d.journal = el.value; later("d" + s.day, () => saveDay(d)); }
@@ -564,6 +580,8 @@ const ACT = {
   tab: b => { tab = b.dataset.tab; draw(); scrollTo(0, 0); }, rec: () => record(), stop: () => finish(true),
   drop: b => { if (b.dataset.sure) return finish(false); b.dataset.sure = 1; b.textContent = "Really discard?"; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = "Discard"; } }, 3000); },
   photo: () => { addTo = null; pick("#f-photo"); }, clip: () => { addTo = null; pick("#f-clip"); }, import: () => { addTo = null; pick("#f-import"); }, note: openNote, keepnote: keepNote,
+  sort: () => { conf.sort = conf.sort === "old" ? "new" : "old"; put("kv", { k: "conf", conf }); draw(); },
+  pastj: () => { tab = "memories"; filter = "journal"; query = ""; draw(); scrollTo(0, 0); },
   another: () => { const d = dayOf(dayKey(Date.now())); d.shift = (d.shift || 0) + 1; saveDay(d); draw(); }, geo: () => startWatch(),
   open: b => openTrace(b.dataset.id), colours: () => colours(), ...WALK, privacy: () => { const d = $("#privacy"); d.showModal(); d.scrollTop = 0; }, privacyoff: () => $("#privacy").close(), write: b => { conf.font = b.dataset.font; put("kv", { k: "conf", conf }); dress(); colours(); }, wear: b => { conf.set = b.dataset.set; put("kv", { k: "conf", conf }); dress(); draw(); colours(); }, close: closeOver, settings, export: openExport, filter: b => { filter = b.dataset.f; draw(); },
   play, seek: (b, e) => { const m = traces.get(over.id).media[+b.closest(".player").dataset.i], r = b.getBoundingClientRect(), f = (e.clientX - r.left) / r.width, go = () => { if (au?.m === m && m.dur) au.a.currentTime = f * m.dur; }; au?.m === m ? go() : play(b.closest(".player").querySelector("button")).then(go); },

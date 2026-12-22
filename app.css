@@ -198,3 +198,11 @@ a.btn{text-decoration:none;color:#fff}
 #privacy b{font-weight:700}
 #privacy ul{margin:0;padding-left:20px;display:grid;gap:8px}
 #privacy .btn{margin-top:20px}
+/* saved marks, journal by day */
+.jh{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ok{white-space:nowrap;flex:none;font-size:14px;font-weight:700;min-height:20px}.ok.yes{color:#12734a}.ok.wait{color:var(--soft)}.ok.no{color:#a83220}
+.past,.sort{font-weight:700;font-size:15px;text-decoration:underline;text-underline-offset:4px}
+.sort{text-decoration:none}
+.day .jh h2{font-size:20px}
+/* rest the waves whenever something covers them; saves battery too */
+body:has(#over:not([hidden])) :is(.sea i,.drift,.drift path){animation-play-state:paused}
