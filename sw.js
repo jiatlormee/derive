@@ -1,6 +1,6 @@
 // Keeps the app itself on the phone so it opens with no signal.
 // Your recordings are not kept here; they live in the browser's database.
-const V = "derive-8";
+const V = "derive-9";
 const FILES = ["./", "index.html", "app.css", "app.js", "prompts.js", "walk.js", "manifest.webmanifest",
   "maru-400.woff2", "maru-700.woff2", "maru-800.woff2", "kaku-400.woff2", "kaku-700.woff2", "klee-400.woff2", "klee-600.woff2",
   "dot-400.woff2", "mincho-400.woff2", "mincho-700.woff2", "icon-192.png", "icon-512.png", "icon-rec.png", "icon-note.png"];
